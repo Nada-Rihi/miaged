@@ -1,17 +1,29 @@
-# miaged
+﻿# MIAGED
 
-A new Flutter project.
+Application Flutter de vente de vêtements (TP MIAGE), avec Firebase Firestore.
 
-## Getting Started
+## Utilisateurs de test
 
-This project is a starting point for a Flutter application.
+| Login | Password |
+|---|---|
+| user1 | password1 |
+| user2 | password2 |
 
-A few resources to get you started if this is your first Flutter project:
+## Lancer le projet
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+    flutter pub get
+    flutter run -d chrome
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Fonctionnalités
+
+- [x] US#1 : Login
+- [x] US#2 : Liste des vêtements
+- [x] US#3 : Détail d'un vêtement
+- [x] US#4 : Panier
+- [x] US#5 : Profil
+- [ ] US#6 : Ajout d'un vêtement (IA)
+
+## Remarques
+
+- Testé sur Chrome (web).
+- Base de données : Firebase Firestore (collections users, clothes, cart).
