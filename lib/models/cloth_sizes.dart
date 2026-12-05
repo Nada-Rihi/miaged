@@ -2,13 +2,19 @@ const List<String> letterSizes = [
   'XXXS', 'XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL',
 ];
 
-final List<String> shoeSizes = [for (var i = 35; i <= 46; i++) '$i'];
+final List<String> shoeSizes = [for (var i = 24; i <= 47; i++) '$i'];
 
-const _shoeCategories = {'Chaussures', 'Bottes', 'Baskets'};
+const shoeCategories = {
+  'Chaussures',
+  'Bottes',
+  'Baskets',
+  'Sandales',
+  'Escarpins',
+};
 
 /// Tailles proposées selon la catégorie.
 List<String> sizesForCategory(String category) =>
-    _shoeCategories.contains(category) ? shoeSizes : letterSizes;
+    shoeCategories.contains(category) ? shoeSizes : letterSizes;
 
 /// Texte court affiché dans la liste : "S" ou "XS – XL".
 String sizeLabel(List<String> orderedSizes) {

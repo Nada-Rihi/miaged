@@ -38,7 +38,10 @@ class _AddClothScreenState extends State<AddClothScreen> {
   String _mainColor = 'Noir';
   final List<_Extra> _extras = [];
   final Set<String> _selectedSizes = {};
+  bool _shoeMode = false; // false : XXXS-XXXL, true : 24-47
   bool _detecting = false;
+
+  List<String> get _sizeOptions => _shoeMode ? shoeSizes : letterSizes;
 
   @override
   void dispose() {
@@ -81,9 +84,13 @@ class _AddClothScreenState extends State<AddClothScreen> {
     if (!mounted) return;
     setState(() {
       _categoryController.text = category;
-      _selectedSizes.clear(); // les tailles dépendent de la catégorie
+      _shoeMode = shoeCategories.contains(category);
+      _selectedSizes.clear();
       _detecting = false;
     });
+    if (category == 'Autre' && _ai.lastError != null) {
+      _showMessage('IA : ${_ai.lastError}');
+    }
   }
 
   Future<void> _addColor() async {
@@ -137,10 +144,7 @@ class _AddClothScreenState extends State<AddClothScreen> {
       return;
     }
 
-    // Tailles dans l'ordre normal (XS, S, M... ou 37, 38...)
-    final orderedSizes = sizesForCategory(_categoryController.text)
-        .where(_selectedSizes.contains)
-        .toList();
+    final orderedSizes = _sizeOptions.where(_selectedSizes.contains).toList();
 
     final cloth = Cloth(
       id: '',
@@ -217,40 +221,78 @@ class _AddClothScreenState extends State<AddClothScreen> {
     );
   }
 
+  Widget _sizeTypeToggle() {
+    Widget option(String label, bool shoes) {
+      final active = _shoeMode == shoes;
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Text(label),
+          selected: active,
+          selectedColor: Colors.black,
+          backgroundColor: Colors.white,
+          shape: const RoundedRectangleBorder(
+            side: BorderSide(color: Colors.black26),
+          ),
+          labelStyle: TextStyle(color: active ? Colors.white : Colors.black),
+          onSelected: (_) => setState(() {
+            _shoeMode = shoes;
+            _selectedSizes.clear();
+          }),
+        ),
+      );
+    }
+
+    return Wrap(
+      children: [
+        option('Vêtement (XXXS – XXXL)', false),
+        option('Chaussures (24 – 47)', true),
+      ],
+    );
+  }
+
   Widget _sizePicker() {
     if (_imageBytes == null || _detecting) {
       return const Text(
-        'Choisissez une image : les tailles dépendent de la catégorie.',
+        'Choisissez d\'abord une image.',
         style: TextStyle(fontSize: 12, color: Colors.black45),
       );
     }
-    final options = sizesForCategory(_categoryController.text);
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final s in options)
-          FilterChip(
-            label: Text(s),
-            selected: _selectedSizes.contains(s),
-            selectedColor: gold,
-            checkmarkColor: Colors.black,
-            backgroundColor: Colors.white,
-            shape: const RoundedRectangleBorder(
-              side: BorderSide(color: Colors.black26),
-            ),
-            labelStyle: TextStyle(
-              color: _selectedSizes.contains(s) ? Colors.black : Colors.black87,
-              fontWeight: FontWeight.w500,
-            ),
-            onSelected: (on) => setState(() {
-              if (on) {
-                _selectedSizes.add(s);
-              } else {
-                _selectedSizes.remove(s);
-              }
-            }),
-          ),
+        _sizeTypeToggle(),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final s in _sizeOptions)
+              FilterChip(
+                label: Text(s),
+                selected: _selectedSizes.contains(s),
+                selectedColor: gold,
+                checkmarkColor: Colors.black,
+                backgroundColor: Colors.white,
+                shape: const RoundedRectangleBorder(
+                  side: BorderSide(color: Colors.black26),
+                ),
+                labelStyle: TextStyle(
+                  color: _selectedSizes.contains(s)
+                      ? Colors.black
+                      : Colors.black87,
+                  fontWeight: FontWeight.w500,
+                ),
+                onSelected: (on) => setState(() {
+                  if (on) {
+                    _selectedSizes.add(s);
+                  } else {
+                    _selectedSizes.remove(s);
+                  }
+                }),
+              ),
+          ],
+        ),
       ],
     );
   }

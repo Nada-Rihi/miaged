@@ -4,77 +4,118 @@ import 'package:http/http.dart' as http;
 
 class AiService {
   static const _apiKey = String.fromEnvironment('GEMINI_API_KEY');
-  static const _model = 'gemini-3.5-flash-lite';
-  static const categories = [
-    'Pantalon',
-    'Short',
-    'Haut',
-    'Veste',
-    'Manteau',
-    'Robe',
-    'Jupe',
-    'Chaussures',
-    'Bottes',
-    'Baskets',
-    'Sac',
-    'Accessoire',
+  static const _models = [
+    'gemini-3.5-flash-lite',
+    'gemini-flash-latest',
+    'gemini-flash-lite-latest',
   ];
 
-  /// Retourne la catégorie du vêtement, ou 'Autre' en cas d'échec.
+  /// Dernière erreur rencontrée (null si tout s'est bien passé).
+  String? lastError;
+
+  static const Map<String, List<String>> _keywords = {
+    'Bottes': ['botte', 'boot'],
+    'Baskets': ['basket', 'sneaker', 'trainer'],
+    'Sandales': ['sandale', 'sandal'],
+    'Escarpins': ['escarpin', 'talon', 'heel', 'pump'],
+    'Chaussures': ['chaussure', 'shoe', 'mocassin', 'loafer'],
+    'Pantalon': ['pantalon', 'jean', 'pant', 'trouser'],
+    'Short': ['short'],
+    'Veste': ['veste', 'jacket', 'blouson'],
+    'Manteau': ['manteau', 'coat'],
+    'Robe': ['robe', 'dress'],
+    'Jupe': ['jupe', 'skirt'],
+    'Haut': ['haut', 'top', 'shirt', 'chemise', 'pull', 'sweat', 'blouse'],
+    'Sac': ['sac', 'bag'],
+    'Accessoire': ['accessoire', 'accessor'],
+  };
+
+  static List<String> get categories => _keywords.keys.toList();
+
+  static String _normalize(String s) {
+    const from = 'àâäéèêëîïôöùûüç';
+    const to = 'aaaeeeeiioouuuc';
+    var out = s.toLowerCase();
+    for (var i = 0; i < from.length; i++) {
+      out = out.replaceAll(from[i], to[i]);
+    }
+    return out;
+  }
+
+  static String _match(String answer) {
+    final text = _normalize(answer);
+    for (final entry in _keywords.entries) {
+      for (final keyword in entry.value) {
+        if (text.contains(keyword)) return entry.key;
+      }
+    }
+    return 'Autre';
+  }
+
   Future<String> detectCategory(Uint8List bytes, String mimeType) async {
+    lastError = null;
     if (_apiKey.isEmpty) {
-      debugPrint('GEMINI_API_KEY manquante');
+      lastError = 'Clé API absente : relancez avec --dart-define=GEMINI_API_KEY=...';
+      debugPrint(lastError);
       return 'Autre';
     }
-    final url = Uri.parse(
-        'https://generativelanguage.googleapis.com/v1beta/models/$_model:generateContent');
-    try {
-      final response = await http.post(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': _apiKey,
-        },
-        body: jsonEncode({
-          'contents': [
+
+    final body = jsonEncode({
+      'contents': [
+        {
+          'parts': [
             {
-              'parts': [
-                {
-                  'inline_data': {
-                    'mime_type': mimeType,
-                    'data': base64Encode(bytes),
-                  }
-                },
-                {
-                  'text': 'Classe le vêtement ou l\'article de cette image dans '
-                      'exactement une de ces catégories : '
-                      '${categories.join(', ')}. '
-                      'Réponds uniquement par le mot de la catégorie.'
-                }
-              ]
+              'inline_data': {
+                'mime_type': mimeType,
+                'data': base64Encode(bytes),
+              }
+            },
+            {
+              'text': 'Classe l\'article de cette image dans exactement '
+                  'une de ces catégories : ${categories.join(', ')}. '
+                  'Réponds uniquement par le mot de la catégorie.'
             }
           ]
-        }),
-      );
-      if (response.statusCode != 200) {
-        debugPrint('Erreur Gemini ${response.statusCode} : ${response.body}');
-        return 'Autre';
+        }
+      ]
+    });
+
+    for (final model in _models) {
+      try {
+        final response = await http.post(
+          Uri.parse(
+              'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': _apiKey,
+          },
+          body: body,
+        );
+        if (response.statusCode != 200) {
+          lastError = 'Gemini ($model) erreur ${response.statusCode}';
+          debugPrint('$lastError : ${response.body}');
+          continue; // on essaie le modèle suivant
+        }
+        final data = jsonDecode(response.body);
+        final parts = data['candidates']?[0]?['content']?['parts'];
+        if (parts is! List || parts.isEmpty) {
+          lastError = 'Gemini ($model) a renvoyé une réponse vide';
+          debugPrint('$lastError : ${response.body}');
+          continue;
+        }
+        final answer =
+            parts.map((p) => (p['text'] ?? '').toString()).join(' ');
+        final category = _match(answer);
+        debugPrint('Gemini ($model) : "$answer" -> $category');
+        if (category == 'Autre') {
+          lastError = 'Réponse non reconnue : "$answer"';
+        }
+        return category;
+      } catch (e) {
+        lastError = 'Erreur réseau : $e';
+        debugPrint(lastError);
       }
-      final data = jsonDecode(response.body);
-      final text = data['candidates']?[0]?['content']?['parts']?[0]?['text']
-          as String?;
-      if (text == null) {
-        debugPrint('Réponse Gemini vide : ${response.body}');
-        return 'Autre';
-      }
-      debugPrint('Gemini a répondu : $text');
-      return categories.firstWhere(
-        (c) => text.toLowerCase().contains(c.toLowerCase()),
-        orElse: () => 'Autre',
-      );
-    } catch (e) {
-      debugPrint('Erreur IA : $e');
-      return 'Autre';
     }
+    return 'Autre';
   }
 }
