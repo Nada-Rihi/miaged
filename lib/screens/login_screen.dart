@@ -10,6 +10,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  static const gold = Color(0xFFB8975A);
   final _loginController = TextEditingController();
   final _passwordController = TextEditingController();
   final _service = FirestoreService();
@@ -26,7 +27,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final login = _loginController.text.trim();
     final password = _passwordController.text;
 
-    // Critère #6 : champs vides -> l'app reste fonctionnelle
     if (login.isEmpty || password.isEmpty) {
       debugPrint('Login ou password vide');
       _showMessage('Veuillez remplir les deux champs');
@@ -39,13 +39,17 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       if (user == null) {
-        // Critère #5 : utilisateur inconnu -> log console
         debugPrint('Connexion refusée pour "$login"');
         _showMessage('Login ou mot de passe incorrect');
       } else {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => HomeScreen(login: user.login)),
+          PageRouteBuilder(
+            transitionDuration: const Duration(milliseconds: 700),
+            pageBuilder: (_, _, _) => HomeScreen(login: user.login),
+            transitionsBuilder: (_, animation, _, child) =>
+                FadeTransition(opacity: animation, child: child),
+          ),
         );
       }
     } catch (e) {
@@ -60,36 +64,100 @@ class _LoginScreenState extends State<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  InputDecoration _decoration(String label) {
+    return InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(color: Colors.white54, letterSpacing: 1),
+      enabledBorder: const UnderlineInputBorder(
+        borderSide: BorderSide(color: Colors.white24),
+      ),
+      focusedBorder: const UnderlineInputBorder(
+        borderSide: BorderSide(color: gold, width: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('MIAGED'),
-        centerTitle: true,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            TextField(
-              controller: _loginController,
-              decoration: const InputDecoration(labelText: 'Login'),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _passwordController,
-              obscureText: true, // Critère #3
-              decoration: const InputDecoration(labelText: 'Password'),
-              onSubmitted: (_) => _onLoginPressed(),
-            ),
-            const SizedBox(height: 24),
-            _loading
-                ? const CircularProgressIndicator()
-                : ElevatedButton(
-                    onPressed: _onLoginPressed,
-                    child: const Text('Se connecter'), // Critère #4
+      backgroundColor: Colors.black,
+      appBar: AppBar(title: const Text('MIAGED')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 1200),
+              curve: Curves.easeOut,
+              builder: (context, value, child) => Opacity(
+                opacity: value,
+                child: Transform.translate(
+                  offset: Offset(0, 30 * (1 - value)),
+                  child: child,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'MIAGED',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 44,
+                      letterSpacing: 14,
+                      fontWeight: FontWeight.w300,
+                    ),
                   ),
-          ],
+                  const SizedBox(height: 12),
+                  Container(width: 60, height: 1, color: gold),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'MAISON DE MODE',
+                    style: TextStyle(
+                      color: gold,
+                      fontSize: 11,
+                      letterSpacing: 6,
+                    ),
+                  ),
+                  const SizedBox(height: 56),
+                  TextField(
+                    controller: _loginController,
+                    style: const TextStyle(color: Colors.white),
+                    cursorColor: gold,
+                    decoration: _decoration('Login'),
+                  ),
+                  const SizedBox(height: 24),
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: true,
+                    style: const TextStyle(color: Colors.white),
+                    cursorColor: gold,
+                    decoration: _decoration('Password'),
+                    onSubmitted: (_) => _onLoginPressed(),
+                  ),
+                  const SizedBox(height: 40),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: _loading
+                        ? const Center(
+                            child: CircularProgressIndicator(color: gold),
+                          )
+                        : ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: gold,
+                              foregroundColor: Colors.black,
+                            ),
+                            onPressed: _onLoginPressed,
+                            child: const Text('Se connecter'),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

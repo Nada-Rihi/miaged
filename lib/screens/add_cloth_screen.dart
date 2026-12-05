@@ -3,8 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/cloth.dart';
+import '../models/cloth_colors.dart';
+import '../models/cloth_sizes.dart';
 import '../services/ai_service.dart';
 import '../services/firestore_service.dart';
+
+class _Extra {
+  final String color;
+  final Uint8List bytes;
+  final String mime;
+  _Extra(this.color, this.bytes, this.mime);
+}
 
 class AddClothScreen extends StatefulWidget {
   const AddClothScreen({super.key});
@@ -14,9 +23,11 @@ class AddClothScreen extends StatefulWidget {
 }
 
 class _AddClothScreenState extends State<AddClothScreen> {
+  static const gold = Color(0xFFB8975A);
+  static const maxExtras = 3;
+
   final _titleController = TextEditingController();
   final _categoryController = TextEditingController();
-  final _sizeController = TextEditingController();
   final _brandController = TextEditingController();
   final _priceController = TextEditingController();
   final _ai = AiService();
@@ -24,13 +35,15 @@ class _AddClothScreenState extends State<AddClothScreen> {
 
   Uint8List? _imageBytes;
   String _mimeType = 'image/jpeg';
+  String _mainColor = 'Noir';
+  final List<_Extra> _extras = [];
+  final Set<String> _selectedSizes = {};
   bool _detecting = false;
 
   @override
   void dispose() {
     _titleController.dispose();
     _categoryController.dispose();
-    _sizeController.dispose();
     _brandController.dispose();
     _priceController.dispose();
     super.dispose();
@@ -40,35 +53,81 @@ class _AddClothScreenState extends State<AddClothScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _pickImage() async {
+  String _dataUri(String mime, Uint8List bytes) =>
+      'data:$mime;base64,${base64Encode(bytes)}';
+
+  Future<({Uint8List bytes, String mime})?> _pick() async {
     final file = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      maxWidth: 600, // réduit la taille (limite Firestore : 1 Mo par document)
+      maxWidth: 500, // limite Firestore : 1 Mo par document
       imageQuality: 70,
     );
-    if (file == null) return;
+    if (file == null) return null;
     final bytes = await file.readAsBytes();
+    return (bytes: bytes, mime: file.mimeType ?? 'image/jpeg');
+  }
+
+  Future<void> _pickImage() async {
+    final picked = await _pick();
+    if (picked == null) return;
     setState(() {
-      _imageBytes = bytes;
-      _mimeType = file.mimeType ?? 'image/jpeg';
+      _imageBytes = picked.bytes;
+      _mimeType = picked.mime;
       _detecting = true;
+      _selectedSizes.clear();
       _categoryController.text = 'Analyse en cours...';
     });
-    final category = await _ai.detectCategory(bytes, _mimeType);
+    final category = await _ai.detectCategory(picked.bytes, picked.mime);
     if (!mounted) return;
     setState(() {
       _categoryController.text = category;
+      _selectedSizes.clear(); // les tailles dépendent de la catégorie
       _detecting = false;
     });
+  }
+
+  Future<void> _addColor() async {
+    if (_imageBytes == null) {
+      _showMessage('Choisissez d\'abord l\'image principale');
+      return;
+    }
+    if (_extras.length >= maxExtras) {
+      _showMessage('Maximum $maxExtras couleurs supplémentaires');
+      return;
+    }
+    final used = {_mainColor, ..._extras.map((e) => e.color)};
+    final color = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Choisir la couleur'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: _colorSwatches(
+              null,
+              (c) => Navigator.pop(dialogContext, c),
+              exclude: used,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (color == null) return;
+    final picked = await _pick();
+    if (picked == null || !mounted) return;
+    setState(() => _extras.add(_Extra(color, picked.bytes, picked.mime)));
   }
 
   Future<void> _save() async {
     if (_imageBytes == null ||
         _titleController.text.trim().isEmpty ||
-        _sizeController.text.trim().isEmpty ||
         _brandController.text.trim().isEmpty ||
         _priceController.text.trim().isEmpty) {
       _showMessage('Veuillez remplir tous les champs');
+      return;
+    }
+    if (_selectedSizes.isEmpty) {
+      _showMessage('Choisissez au moins une taille');
       return;
     }
 
@@ -78,14 +137,27 @@ class _AddClothScreenState extends State<AddClothScreen> {
       return;
     }
 
+    // Tailles dans l'ordre normal (XS, S, M... ou 37, 38...)
+    final orderedSizes = sizesForCategory(_categoryController.text)
+        .where(_selectedSizes.contains)
+        .toList();
+
     final cloth = Cloth(
       id: '',
       title: _titleController.text.trim(),
       category: _categoryController.text,
-      size: _sizeController.text.trim(),
+      size: sizeLabel(orderedSizes),
+      sizes: orderedSizes,
       brand: _brandController.text.trim(),
       price: price,
-      imageUrl: 'data:$_mimeType;base64,${base64Encode(_imageBytes!)}',
+      imageUrl: _dataUri(_mimeType, _imageBytes!),
+      color: _mainColor,
+      variants: _extras
+          .map((e) => ClothVariant(
+                color: e.color,
+                imageUrl: _dataUri(e.mime, e.bytes),
+              ))
+          .toList(),
     );
 
     try {
@@ -95,25 +167,122 @@ class _AddClothScreenState extends State<AddClothScreen> {
       Navigator.pop(context);
     } catch (e) {
       debugPrint('Erreur ajout vêtement : $e');
-      if (mounted) _showMessage('Erreur lors de l\'ajout');
+      if (mounted) {
+        _showMessage('Erreur lors de l\'ajout (images trop lourdes ?)');
+      }
     }
+  }
+
+  Widget _colorSwatches(
+    String? selected,
+    ValueChanged<String> onSelect, {
+    Set<String> exclude = const {},
+  }) {
+    final names = clothColors.keys.where((n) => !exclude.contains(n));
+    return Wrap(
+      spacing: 14,
+      runSpacing: 12,
+      children: [
+        for (final name in names)
+          GestureDetector(
+            onTap: () => onSelect(name),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: name == selected ? gold : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: colorFromName(name),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.black26),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(name, style: const TextStyle(fontSize: 10)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _sizePicker() {
+    if (_imageBytes == null || _detecting) {
+      return const Text(
+        'Choisissez une image : les tailles dépendent de la catégorie.',
+        style: TextStyle(fontSize: 12, color: Colors.black45),
+      );
+    }
+    final options = sizesForCategory(_categoryController.text);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final s in options)
+          FilterChip(
+            label: Text(s),
+            selected: _selectedSizes.contains(s),
+            selectedColor: gold,
+            checkmarkColor: Colors.black,
+            backgroundColor: Colors.white,
+            shape: const RoundedRectangleBorder(
+              side: BorderSide(color: Colors.black26),
+            ),
+            labelStyle: TextStyle(
+              color: _selectedSizes.contains(s) ? Colors.black : Colors.black87,
+              fontWeight: FontWeight.w500,
+            ),
+            onSelected: (on) => setState(() {
+              if (on) {
+                _selectedSizes.add(s);
+              } else {
+                _selectedSizes.remove(s);
+              }
+            }),
+          ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nouveau vêtement'), centerTitle: true),
+      appBar: AppBar(title: const Text('NOUVEAU VÊTEMENT'), centerTitle: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (_imageBytes != null)
-              SizedBox(height: 200, child: Image.memory(_imageBytes!)),
-            OutlinedButton.icon(
-              onPressed: _pickImage,
-              icon: const Icon(Icons.image),
-              label: const Text('Choisir une image'),
+            Center(
+              child: Column(
+                children: [
+                  if (_imageBytes != null)
+                    SizedBox(height: 200, child: Image.memory(_imageBytes!)),
+                  OutlinedButton.icon(
+                    onPressed: _pickImage,
+                    icon: const Icon(Icons.image),
+                    label: const Text('Choisir une image'),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 16),
+            const Text('Couleur de cette image',
+                style: TextStyle(fontSize: 12, color: Colors.black54)),
+            const SizedBox(height: 8),
+            _colorSwatches(_mainColor, (c) => setState(() => _mainColor = c)),
+            const SizedBox(height: 8),
             TextField(
               controller: _titleController,
               decoration: const InputDecoration(labelText: 'Titre'),
@@ -122,10 +291,6 @@ class _AddClothScreenState extends State<AddClothScreen> {
               controller: _categoryController,
               readOnly: true, // défini automatiquement par l'IA
               decoration: const InputDecoration(labelText: 'Catégorie'),
-            ),
-            TextField(
-              controller: _sizeController,
-              decoration: const InputDecoration(labelText: 'Taille'),
             ),
             TextField(
               controller: _brandController,
@@ -137,10 +302,64 @@ class _AddClothScreenState extends State<AddClothScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(labelText: 'Prix'),
             ),
+            const SizedBox(height: 20),
+            const Text('Tailles disponibles',
+                style: TextStyle(fontSize: 12, color: Colors.black54)),
+            const SizedBox(height: 8),
+            _sizePicker(),
+            const SizedBox(height: 20),
+            const Text('Autres couleurs',
+                style: TextStyle(fontSize: 12, color: Colors.black54)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (var i = 0; i < _extras.length; i++)
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Column(
+                        children: [
+                          SizedBox(
+                            width: 70,
+                            height: 80,
+                            child: Image.memory(_extras[i].bytes,
+                                fit: BoxFit.cover),
+                          ),
+                          Text(_extras[i].color,
+                              style: const TextStyle(fontSize: 11)),
+                        ],
+                      ),
+                      Positioned(
+                        right: -8,
+                        top: -8,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _extras.removeAt(i)),
+                          child: const CircleAvatar(
+                            radius: 10,
+                            backgroundColor: Colors.red,
+                            child: Icon(Icons.close,
+                                size: 12, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _addColor,
+              icon: const Icon(Icons.palette_outlined),
+              label: const Text('Ajouter une couleur'),
+            ),
             const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _detecting ? null : _save,
-              child: const Text('Valider'),
+            Center(
+              child: ElevatedButton(
+                onPressed: _detecting ? null : _save,
+                child: const Text('Valider'),
+              ),
             ),
           ],
         ),

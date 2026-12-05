@@ -4,9 +4,20 @@ import 'package:http/http.dart' as http;
 
 class AiService {
   static const _apiKey = String.fromEnvironment('GEMINI_API_KEY');
-  static const _model = 'gemini-2.5-flash'; // adapte au nom vu dans AI Studio
+  static const _model = 'gemini-3.5-flash-lite';
   static const categories = [
-    'Pantalon', 'Short', 'Haut', 'Veste', 'Robe', 'Chaussures', 'Accessoire'
+    'Pantalon',
+    'Short',
+    'Haut',
+    'Veste',
+    'Manteau',
+    'Robe',
+    'Jupe',
+    'Chaussures',
+    'Bottes',
+    'Baskets',
+    'Sac',
+    'Accessoire',
   ];
 
   /// Retourne la catégorie du vêtement, ou 'Autre' en cas d'échec.
@@ -35,8 +46,9 @@ class AiService {
                   }
                 },
                 {
-                  'text': 'Classe le vêtement de cette image dans exactement '
-                      'une de ces catégories : ${categories.join(', ')}. '
+                  'text': 'Classe le vêtement ou l\'article de cette image dans '
+                      'exactement une de ces catégories : '
+                      '${categories.join(', ')}. '
                       'Réponds uniquement par le mot de la catégorie.'
                 }
               ]
@@ -55,6 +67,7 @@ class AiService {
         debugPrint('Réponse Gemini vide : ${response.body}');
         return 'Autre';
       }
+      debugPrint('Gemini a répondu : $text');
       return categories.firstWhere(
         (c) => text.toLowerCase().contains(c.toLowerCase()),
         orElse: () => 'Autre',

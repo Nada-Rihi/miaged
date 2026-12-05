@@ -25,18 +25,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[_currentIndex]),
+        title: Text(titles[_currentIndex].toUpperCase()),
         centerTitle: true,
       ),
       body: pages[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
-        selectedItemColor: Colors.orange, // couleur différente pour l'onglet actif
-        unselectedItemColor: Colors.grey,
+        backgroundColor: Colors.white,
+        selectedItemColor: const Color(0xFFB8975A), // or : onglet actif
+        unselectedItemColor: Colors.black45,
+        type: BottomNavigationBarType.fixed,
         onTap: (i) => setState(() => _currentIndex = i),
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.attach_money), label: 'Acheter'),
-          BottomNavigationBarItem(icon: Icon(Icons.shopping_basket), label: 'Panier'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.attach_money), label: 'Acheter'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.shopping_basket), label: 'Panier'),
           BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
         ],
       ),
