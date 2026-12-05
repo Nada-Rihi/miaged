@@ -50,4 +50,7 @@ class FirestoreService {
   Future<void> updateUser(UserModel user) async {
     await _db.collection('users').doc(user.login).update(user.toMap());
   }
+    Future<void> addCloth(Cloth cloth) async {
+    await _db.collection('clothes').add(cloth.toMap());
+  }
 }

@@ -21,12 +21,7 @@ class ClothDetailScreen extends StatelessWidget {
             Center(
               child: SizedBox(
                 height: 250,
-                child: Image.network(
-                  cloth.imageUrl,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) =>
-                      const Icon(Icons.image_not_supported, size: 80),
-                ),
+                child: Image.network(cloth.imageUrl, fit: BoxFit.contain),
               ),
             ),
             const SizedBox(height: 16),

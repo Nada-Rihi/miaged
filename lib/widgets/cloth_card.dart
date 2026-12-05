@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/cloth.dart';
+import 'cloth_image.dart';
 
 class ClothCard extends StatelessWidget {
   final Cloth cloth;
@@ -16,11 +17,7 @@ class ClothCard extends StatelessWidget {
         leading: SizedBox(
           width: 60,
           height: 60,
-          child: Image.network(
-            cloth.imageUrl,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported),
-          ),
+          child: ClothImage(source: cloth.imageUrl),
         ),
         title: Text(cloth.title),
         subtitle: Text('Taille : ${cloth.size}'),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../models/user_model.dart';
 import '../services/firestore_service.dart';
 import 'login_screen.dart';
+import 'add_cloth_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final String login;
@@ -113,6 +114,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ElevatedButton(
             onPressed: _save,
             child: const Text('Valider'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AddClothScreen()),
+            ),
+            child: const Text('Ajouter un vêtement'),
           ),
           const SizedBox(height: 12),
           ElevatedButton(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
+import '../widgets/cloth_image.dart';
 
 class CartScreen extends StatelessWidget {
   final String login;
@@ -42,12 +43,9 @@ class CartScreen extends StatelessWidget {
                       leading: SizedBox(
                         width: 60,
                         height: 60,
-                        child: Image.network(
-                          item['imageUrl'] ?? '',
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              const Icon(Icons.image_not_supported),
-                        ),
+                        child: (item['imageUrl'] ?? '').toString().isEmpty
+                            ? const Icon(Icons.image_not_supported)
+                            : ClothImage(source: item['imageUrl'].toString()),
                       ),
                       title: Text(item['title'] ?? ''),
                       subtitle: Text('Taille : ${item['size'] ?? ''}'),
@@ -56,12 +54,12 @@ class CartScreen extends StatelessWidget {
                         children: [
                           Text(
                             '${(item['price'] ?? 0).toDouble().toStringAsFixed(2)} €',
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           IconButton(
                             icon: const Icon(Icons.close, color: Colors.red),
-                            onPressed: () => _service.removeFromCart(item['id']),
+                            onPressed: () =>
+                                _service.removeFromCart(item['id']),
                           ),
                         ],
                       ),
@@ -76,7 +74,8 @@ class CartScreen extends StatelessWidget {
               color: Colors.grey.shade200,
               child: Text(
                 'Total : ${total.toStringAsFixed(2)} €',
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),
             ),
