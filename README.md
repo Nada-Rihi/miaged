@@ -1,6 +1,8 @@
-﻿# MIAGED
+﻿@"
+# MIAGED
 
 Application Flutter de vente de vêtements (TP MIAGE), avec Firebase Firestore.
+Testée sur Chrome (web).
 
 ## Utilisateurs de test
 
@@ -12,23 +14,46 @@ Application Flutter de vente de vêtements (TP MIAGE), avec Firebase Firestore.
 ## Lancer le projet
 
     flutter pub get
+    flutter run -d chrome
+
+La configuration Firebase est incluse dans le dépôt : aucune installation
+côté Firebase n'est nécessaire.
+
+## Détection de catégorie par IA (US#6)
+
+La photo est envoyée à l'API Gemini (Google), qui renvoie la catégorie
+(Pantalon, Robe, Bottes, Sac...). Une clé gratuite est nécessaire :
+
+1. Créer une clé sur https://aistudio.google.com (Get API key)
+2. Lancer :
+
     flutter run -d chrome --dart-define=GEMINI_API_KEY=votre_cle
 
-La clé Gemini s'obtient gratuitement sur aistudio.google.com.
-Sans clé, l'application fonctionne mais la catégorie détectée est « Autre ».
+Sans clé, l'application fonctionne entièrement, mais la catégorie affichée
+est « Autre ». La clé n'est jamais écrite dans le code.
 
-## Fonctionnalités
+## Fonctionnalités réalisées
 
-- [x] US#1 : Login
-- [x] US#2 : Liste des vêtements
-- [x] US#3 : Détail d'un vêtement
-- [x] US#4 : Panier
-- [x] US#5 : Profil
-- [x] US#6 : Ajout d'un vêtement, catégorie détectée par IA (Gemini)
+- [x] US#1 : Login (champs vides et utilisateur inconnu gérés)
+- [x] US#2 : Liste des vêtements (BottomNavigationBar, données Firestore)
+- [x] US#3 : Détail d'un vêtement, ajout au panier
+- [x] US#4 : Panier (total, suppression par la croix)
+- [x] US#5 : Profil (modification en base, déconnexion)
+- [x] US#6 : Ajout d'un vêtement avec catégorie détectée par IA
 
-## Remarques
+## Fonctionnalités supplémentaires
 
-- Testé sur Chrome (web).
-- Base de données : Firebase Firestore (collections users, clothes, cart).
-- Les images ajoutées sont stockées en base64 dans Firestore.
-- IA : l'image est envoyée à l'API Gemini qui renvoie la catégorie.
+- Menu latéral avec filtre par catégorie
+- Bannière d'annonces à défilement automatique
+- Variantes de couleur (changement de photo au clic)
+- Tailles multiples : XXXS à XXXL (vêtements), 24 à 47 (chaussures),
+  taille unique pour les sacs et accessoires
+
+## Images utilisées pour l'IA
+
+Photos de vêtements, chaussures et sacs (bottes, sac, pantalon...) testées
+via le formulaire d'ajout
+
+## Base de données
+
+Firebase Firestore, collections `users`, `clothes` et `cart`.
