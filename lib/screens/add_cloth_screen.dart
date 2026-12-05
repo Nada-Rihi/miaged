@@ -39,6 +39,7 @@ class _AddClothScreenState extends State<AddClothScreen> {
   final List<_Extra> _extras = [];
   final Set<String> _selectedSizes = {};
   bool _shoeMode = false; // false : XXXS-XXXL, true : 24-47
+  bool _noSizes = false; // sacs et accessoires
   bool _detecting = false;
 
   List<String> get _sizeOptions => _shoeMode ? shoeSizes : letterSizes;
@@ -85,6 +86,7 @@ class _AddClothScreenState extends State<AddClothScreen> {
     setState(() {
       _categoryController.text = category;
       _shoeMode = shoeCategories.contains(category);
+      _noSizes = !hasSizes(category);
       _selectedSizes.clear();
       _detecting = false;
     });
@@ -133,7 +135,7 @@ class _AddClothScreenState extends State<AddClothScreen> {
       _showMessage('Veuillez remplir tous les champs');
       return;
     }
-    if (_selectedSizes.isEmpty) {
+    if (!_noSizes && _selectedSizes.isEmpty) {
       _showMessage('Choisissez au moins une taille');
       return;
     }
@@ -144,7 +146,9 @@ class _AddClothScreenState extends State<AddClothScreen> {
       return;
     }
 
-    final orderedSizes = _sizeOptions.where(_selectedSizes.contains).toList();
+    final orderedSizes = _noSizes
+        ? <String>[]
+        : _sizeOptions.where(_selectedSizes.contains).toList();
 
     final cloth = Cloth(
       id: '',
@@ -251,11 +255,27 @@ class _AddClothScreenState extends State<AddClothScreen> {
     );
   }
 
-  Widget _sizePicker() {
+  Widget _sizeSection() {
     if (_imageBytes == null || _detecting) {
       return const Text(
         'Choisissez d\'abord une image.',
         style: TextStyle(fontSize: 12, color: Colors.black45),
+      );
+    }
+    if (_noSizes) {
+      return Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Pas de taille pour cette catégorie (taille unique).',
+              style: TextStyle(fontSize: 13, color: Colors.black54),
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() => _noSizes = false),
+            child: const Text('Ajouter des tailles'),
+          ),
+        ],
       );
     }
     return Column(
@@ -348,7 +368,7 @@ class _AddClothScreenState extends State<AddClothScreen> {
             const Text('Tailles disponibles',
                 style: TextStyle(fontSize: 12, color: Colors.black54)),
             const SizedBox(height: 8),
-            _sizePicker(),
+            _sizeSection(),
             const SizedBox(height: 20),
             const Text('Autres couleurs',
                 style: TextStyle(fontSize: 12, color: Colors.black54)),

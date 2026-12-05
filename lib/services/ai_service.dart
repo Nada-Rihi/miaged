@@ -17,7 +17,7 @@ class AiService {
     'Bottes': ['botte', 'boot'],
     'Baskets': ['basket', 'sneaker', 'trainer'],
     'Sandales': ['sandale', 'sandal'],
-    'Escarpins': ['escarpin', 'talon', 'heel', 'pump'],
+    'Escarpins': ['escarpin', 'heel', 'pump'],
     'Chaussures': ['chaussure', 'shoe', 'mocassin', 'loafer'],
     'Pantalon': ['pantalon', 'jean', 'pant', 'trouser'],
     'Short': ['short'],
@@ -43,11 +43,21 @@ class AiService {
   }
 
   static String _match(String answer) {
-    final text = _normalize(answer);
-    for (final entry in _keywords.entries) {
-      for (final keyword in entry.value) {
-        if (text.contains(keyword)) return entry.key;
-      }
+    final text = _normalize(answer).trim();
+
+    // 1. Réponse exacte : le nom de la catégorie lui-même
+    for (final category in _keywords.keys) {
+      if (text == _normalize(category)) return category;
+    }
+
+    // 2. Sinon, mots-clés (les plus longs d'abord pour éviter les faux positifs)
+    final entries = <(String, String)>[
+      for (final e in _keywords.entries)
+        for (final k in e.value) (e.key, k),
+    ]..sort((a, b) => b.$2.length.compareTo(a.$2.length));
+
+    for (final (category, keyword) in entries) {
+      if (text.contains(keyword)) return category;
     }
     return 'Autre';
   }
@@ -55,7 +65,8 @@ class AiService {
   Future<String> detectCategory(Uint8List bytes, String mimeType) async {
     lastError = null;
     if (_apiKey.isEmpty) {
-      lastError = 'Clé API absente : relancez avec --dart-define=GEMINI_API_KEY=...';
+      lastError =
+          'Clé API absente : relancez avec --dart-define=GEMINI_API_KEY=...';
       debugPrint(lastError);
       return 'Autre';
     }
@@ -94,7 +105,7 @@ class AiService {
         if (response.statusCode != 200) {
           lastError = 'Gemini ($model) erreur ${response.statusCode}';
           debugPrint('$lastError : ${response.body}');
-          continue; // on essaie le modèle suivant
+          continue;
         }
         final data = jsonDecode(response.body);
         final parts = data['candidates']?[0]?['content']?['parts'];

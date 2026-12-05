@@ -48,7 +48,7 @@ class ClothCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'Taille ${cloth.size}  ·  ${cloth.price.toStringAsFixed(2)} €',
+            '${cloth.size}  ·  ${cloth.price.toStringAsFixed(2)} €',
             style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
         ],
